@@ -2,9 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import MessageBubble from './MessageBubble';
-import UploadModal from './UploadModal';
 
-const API_BASE = '';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://rag-backend-ubb5.onrender.com';
 
 const SAMPLE_QUESTIONS = [
   {
@@ -35,7 +34,6 @@ export default function ChatInterface() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showCopied, setShowCopied] = useState(false);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -142,7 +140,7 @@ export default function ChatInterface() {
         const msgs = [...prev.messages];
         msgs[msgs.length - 1] = {
           role: 'ai',
-          content: 'Unable to connect to the server. Please ensure the backend is running on port 8000.',
+          content: 'Unable to connect to the server. Please try again in a moment.',
           confidence: 0,
         };
         const updated = { ...prev, messages: msgs };
@@ -179,9 +177,6 @@ export default function ChatInterface() {
             <div className="chat-header-title">Nyaya AI</div>
           </div>
           <div className="chat-header-right">
-            <button className="new-chat-btn" onClick={() => setIsUploadModalOpen(true)} style={{ marginRight: '8px' }}>
-              📥 <span>Upload</span>
-            </button>
             <div className="header-badge">
               <span className="header-badge-dot"></span>
               AI Active
@@ -270,11 +265,6 @@ export default function ChatInterface() {
       {/* Copied toast */}
       {showCopied && (
         <div className="copied-toast">✓ Copied to clipboard</div>
-      )}
-
-      {/* Upload Modal */}
-      {isUploadModalOpen && (
-        <UploadModal onClose={() => setIsUploadModalOpen(false)} />
       )}
     </div>
   );

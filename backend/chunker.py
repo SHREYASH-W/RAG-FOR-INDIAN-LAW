@@ -30,6 +30,10 @@ ACT_MAP: dict[str, str] = {
         "Bharatiya Nagarik Suraksha Sanhita, 2023",
     "a202345.pdf": "Bharatiya Nyaya Sanhita, 2023",
     "a2000-21 (1).pdf": "Information Technology Act, 2000",
+    "juvenile_justice_act_2015.json": "Juvenile Justice (Care and Protection of Children) Act, 2015",
+    "ipc_key_sections.json": "Indian Penal Code, 1860",
+    "probation_of_offenders_act_1958.json": "Probation of Offenders Act, 1958",
+    "crpc_key_sections.json": "Code of Criminal Procedure, 1973",
 }
 
 

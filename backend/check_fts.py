@@ -1,0 +1,10 @@
+import sqlite3
+conn = sqlite3.connect('chroma_db/chroma.sqlite3')
+cur = conn.cursor()
+cur.execute("SELECT COUNT(*) FROM embeddings")
+print("Embeddings:", cur.fetchone()[0])
+cur.execute("SELECT COUNT(*) FROM embedding_metadata WHERE key='source'")
+print("Chunks with source:", cur.fetchone()[0])
+cur.execute("SELECT COUNT(*) FROM embedding_fulltext_search_content")
+print("FTS rows:", cur.fetchone()[0])
+conn.close()

@@ -1,19 +1,17 @@
 """
 FastAPI backend for the Indian Law RAG system.
-Serves the retrieval-augmented generation API and document management.
+Static (query-only) deployment — optimized for Render free tier (512 MB).
 """
 import os
 import logging
-import shutil
-from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from config import UPLOAD_DIR, MAX_CHAT_HISTORY
+from config import MAX_CHAT_HISTORY
 from rag_engine import VectorStore, Reranker, RAGPipeline
 
 # ── Logging ────────────────────────────────────────────────────
@@ -38,7 +36,7 @@ pipeline: RAGPipeline | None = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global vector_store, reranker, pipeline
-    logger.info("🚀 Loading models and connecting to ChromaDB…")
+    logger.info("🚀 Loading ChromaDB and connecting to APIs…")
     vector_store = VectorStore()
     reranker = Reranker()
     pipeline = RAGPipeline(vector_store, reranker)
@@ -50,8 +48,8 @@ async def lifespan(app: FastAPI):
 # ── App ────────────────────────────────────────────────────────
 app = FastAPI(
     title="Nyaya AI — Indian Law RAG API",
-    description="Production-grade Retrieval-Augmented Generation for Indian legal documents",
-    version="2.0.0",
+    description="Retrieval-Augmented Generation for Indian legal documents",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
@@ -98,17 +96,10 @@ class StatsResponse(BaseModel):
     documents: list[str]
 
 
-class UploadResponse(BaseModel):
-    status: str
-    message: str
-    chunks_added: int
-    total_chunks: int = 0
-
-
 class HealthResponse(BaseModel):
     status: str
     chromadb_chunks: int
-    version: str = "2.0.0"
+    version: str = "2.1.0"
 
 
 # ── Endpoints ──────────────────────────────────────────────────
@@ -152,70 +143,6 @@ async def get_stats():
         raise HTTPException(status_code=503, detail="Vector store not ready")
     stats = vector_store.stats()
     return StatsResponse(**stats)
-
-
-@app.post("/api/upload", response_model=UploadResponse)
-async def upload_file(files: list[UploadFile] = File(...)):
-    """Upload and ingest multiple files (PDF or JSON) into the knowledge base."""
-    if not vector_store:
-        raise HTTPException(status_code=503, detail="Vector store not ready")
-
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-    total_chunks_added = 0
-    total_chunks = 0
-    processed_count = 0
-    skipped_count = 0
-
-    for file in files:
-        filename = file.filename.lower() if file.filename else ""
-        if not filename.endswith(".pdf") and not filename.endswith(".json"):
-            continue
-
-        dest = UPLOAD_DIR / file.filename
-        with open(dest, "wb") as buf:
-            shutil.copyfileobj(file.file, buf)
-
-        logger.info("📄 Uploaded %s → %s", file.filename, dest)
-
-        if filename.endswith(".pdf"):
-            result = vector_store.ingest_pdf(dest)
-        else:
-            result = vector_store.ingest_json(dest)
-
-        if result.get("status") == "success":
-            total_chunks_added += result.get("chunks_added", 0)
-            total_chunks = result.get("total_chunks", 0)
-            processed_count += 1
-        elif result.get("status") == "skipped":
-            skipped_count += 1
-
-    if processed_count == 0 and skipped_count == 0:
-        raise HTTPException(
-            status_code=400,
-            detail="No valid PDF or JSON files were uploaded",
-        )
-
-    # Rebuild BM25 index after new documents
-    if processed_count > 0 and pipeline:
-        try:
-            pipeline.retriever.build_bm25_index()
-        except Exception as e:
-            logger.warning("BM25 rebuild failed (non-fatal): %s", e)
-
-    status = "success" if processed_count > 0 else "skipped"
-    messages = []
-    if processed_count > 0:
-        messages.append(f"Successfully processed {processed_count} files.")
-    if skipped_count > 0:
-        messages.append(f"Skipped {skipped_count} files (already indexed).")
-
-    return UploadResponse(
-        status=status,
-        message=" ".join(messages),
-        chunks_added=total_chunks_added,
-        total_chunks=total_chunks,
-    )
 
 
 # ── Run ────────────────────────────────────────────────────────
